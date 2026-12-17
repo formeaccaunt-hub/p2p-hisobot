@@ -6,76 +6,118 @@
 <title>P2P Hisobot</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --bg:#f2f3f5; --card:#fff; --text:#111; --muted:#777; --line:#e2e4e8; --accent:#1f7ae0; --plus:#14894a; --minus:#c8372d; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#17181a; --card:#232427; --text:#f1f1f1; --muted:#9a9ca1; --line:#36383d; --accent:#4c9df0; --plus:#48c47f; --minus:#ff7a70; } }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { font:16px/1.35 -apple-system,Roboto,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding:12px 12px 170px; }
-  nav { display:flex; gap:8px; margin-bottom:12px; }
-  button { font:inherit; border:0; border-radius:10px; padding:12px; cursor:pointer; background:var(--card); color:var(--text); }
-  nav button { flex:1; }
-  nav button.on, .primary { background:var(--accent); color:#fff; font-weight:600; }
-  section.card { background:var(--card); border-radius:14px; padding:12px; margin-bottom:10px; }
-  h2 { font-size:16px; display:flex; justify-content:space-between; margin-bottom:8px; }
-  h2 span { color:var(--accent); }
-  input, select { font:inherit; width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--text); }
-  select option { color:#000; }
+  :root { --bg:#eef1f7; --card:#fff; --text:#141a2a; --muted:#7a8399; --line:#e3e7f0; --field:#f5f7fb; --accent:#4f6bff; --plus:#0f9d63; --minus:#e0463c; --shadow:0 6px 20px rgba(30,45,90,.08); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1220; --card:#1a1f31; --text:#eef1fa; --muted:#8b93ab; --line:#2a3148; --field:#12172a; --accent:#6f86ff; --plus:#3ed598; --minus:#ff6f66; --shadow:none; } }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font:16px/1.4 -apple-system,Roboto,Segoe UI,sans-serif; background:var(--bg); color:var(--text); padding:14px 14px 110px; }
+  .hero { background:linear-gradient(135deg,#4f6bff 0%,#8a4dff 60%,#c24bd6 100%); color:#fff; border-radius:22px; padding:20px; margin-bottom:14px; box-shadow:0 10px 26px rgba(98,80,255,.35); }
+  .hero small { opacity:.85; font-size:13px; }
+  .big { font-size:40px; font-weight:800; letter-spacing:-.5px; margin:2px 0 8px; word-break:break-word; }
+  .big span { font-size:18px; font-weight:600; opacity:.85; }
+  .chip { display:inline-block; background:rgba(255,255,255,.2); border-radius:99px; padding:5px 12px; font-size:13px; font-weight:600; }
+  .tabs { display:flex; background:var(--card); border-radius:14px; padding:4px; margin-bottom:14px; box-shadow:var(--shadow); }
+  .tabs button { flex:1; background:none; color:var(--muted); padding:10px; }
+  .tabs button.on { background:var(--accent); color:#fff; }
+  button { font:inherit; font-weight:600; border:0; border-radius:11px; cursor:pointer; transition:transform .08s; }
+  button:active { transform:scale(.97); }
+  button:disabled { opacity:.5; }
+  .card { background:var(--card); border-radius:18px; padding:14px; margin-bottom:12px; box-shadow:var(--shadow); }
+  .title { display:flex; align-items:center; gap:10px; font-weight:700; margin-bottom:10px; }
+  .title .usd { margin-left:auto; color:var(--accent); font-size:18px; }
+  .badge { width:34px; height:34px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:16px; font-weight:800; }
+  input, select { font:inherit; width:100%; padding:13px; border:2px solid transparent; border-radius:12px; background:var(--field); color:var(--text); outline:none; }
+  input:focus, select:focus { border-color:var(--accent); }
+  .money input { font-size:20px; font-weight:700; }
   .row { display:flex; gap:8px; margin-bottom:8px; }
-  .row button { flex:0 0 46px; }
-  .add { background:transparent; color:var(--accent); padding:4px 0; font-weight:600; }
-  label { display:block; font-size:13px; color:var(--muted); margin-bottom:4px; }
-  .how { font-size:13px; color:var(--muted); margin-bottom:6px; }
-  footer { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:12px; }
-  .total { display:flex; justify-content:space-between; font-size:20px; font-weight:700; }
-  .diff { font-size:13px; color:var(--muted); margin:2px 0 8px; min-height:18px; }
-  footer button { width:100%; }
-  .day { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); }
+  .row .x { flex:0 0 48px; background:var(--field); color:var(--muted); }
+  .link { background:none; color:var(--accent); padding:4px 0; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .how { font-size:13px; color:var(--muted); margin:-4px 0 8px; }
+  summary { font-weight:700; cursor:pointer; list-style:none; display:flex; justify-content:space-between; }
+  summary::after { content:'+'; color:var(--accent); font-size:20px; }
+  details[open] summary { margin-bottom:10px; }
+  details[open] summary::after { content:'−'; }
+  footer { position:fixed; left:0; right:0; bottom:0; display:flex; gap:10px; padding:12px 14px; background:linear-gradient(transparent,var(--bg) 35%); }
+  footer button { padding:15px; font-size:17px; }
+  #save { flex:1; background:linear-gradient(135deg,#4f6bff,#8a4dff); color:#fff; box-shadow:0 8px 20px rgba(98,80,255,.35); }
+  #copy { background:var(--card); color:var(--text); box-shadow:var(--shadow); }
+  .stats { display:flex; gap:10px; margin-bottom:12px; }
+  .stats .card { flex:1; margin:0; }
+  .stats b { display:block; font-size:20px; }
+  .chart { display:flex; align-items:flex-end; gap:5px; height:110px; }
+  .chart div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:10px; color:var(--muted); }
+  .chart i { display:block; width:100%; max-width:26px; border-radius:6px 6px 2px 2px; min-height:4px; margin-bottom:4px; }
+  .day { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .day:last-child { border-bottom:0; }
   .plus { color:var(--plus); } .minus { color:var(--minus); }
-  #status { text-align:center; color:var(--muted); padding:8px; white-space:pre-line; }
-  .hidden { display:none; }
+  #status { position:fixed; left:14px; right:14px; top:12px; background:#1c2133; color:#fff; border-radius:12px; padding:12px; text-align:center; z-index:5; white-space:pre-line; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  #status:empty { display:none; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
-<nav>
-  <button id="tabToday" class="on">Bugun</button>
-  <button id="tabHistory">Tarix</button>
-</nav>
 <div id="status">Yuklanmoqda...</div>
 
-<div id="today" class="hidden">
-  <section class="card">
-    <h2>Kurs (1 $ necha?)</h2>
-    <div class="row">
-      <div style="flex:1"><label for="rate_som">qirg'iz so'mi</label><input id="rate_som" inputmode="decimal"></div>
-      <div style="flex:1"><label for="rate_riyal">riyol</label><input id="rate_riyal" inputmode="decimal"></div>
+<div id="app" class="hidden">
+  <div class="hero">
+    <small id="heroDate">Bugungi jami</small>
+    <div class="big"><b id="total">0</b> <span>USDT</span></div>
+    <div class="chip" id="diff">Qoldiqlarni kiriting</div>
+  </div>
+
+  <div class="tabs">
+    <button id="tabToday" class="on">Hisob</button>
+    <button id="tabHistory">Tarix</button>
+  </div>
+
+  <div id="today">
+    <div class="card">
+      <div class="title">💱 Kurs <small style="color:var(--muted);font-weight:400">1 $ necha?</small></div>
+      <div class="row" style="margin:0">
+        <div style="flex:1"><label for="rate_som">qirg'iz so'mi</label><input id="rate_som" inputmode="decimal"></div>
+        <div style="flex:1"><label for="rate_riyal">riyol</label><input id="rate_riyal" inputmode="decimal"></div>
+      </div>
     </div>
-  </section>
-  <div id="money"></div>
-  <section class="card">
-    <h2>Kirim / chiqim</h2>
-    <div class="how">O'zingiz qo'shgan yoki olgan pul. Foydaga aralashmaydi.</div>
-    <div class="row">
-      <select id="flowType"><option value="kirim">Kirim</option><option value="chiqim">Chiqim</option></select>
-      <select id="flowCurrency"><option value="som">Qirg'iz so'mi</option><option value="riyal">Riyol</option><option value="usd" selected>Dollar (USD)</option><option value="usdt">USDT</option></select>
+    <div id="money"></div>
+    <details class="card">
+      <summary>Kirim / chiqim</summary>
+      <div class="how">O'zingiz qo'shgan yoki olgan pul. Foydaga aralashmaydi.</div>
+      <div class="row">
+        <select id="flowType"><option value="kirim">Kirim</option><option value="chiqim">Chiqim</option></select>
+        <select id="flowCurrency"><option value="som">So'm</option><option value="riyal">Riyol</option><option value="usd" selected>Dollar</option></select>
+      </div>
+      <div class="row"><input id="flowValue" inputmode="decimal" placeholder="Summa"></div>
+      <button id="flowAdd" class="link">+ Yozib qo'yish</button>
+      <div id="flows"></div>
+    </details>
+  </div>
+
+  <div id="history" class="hidden">
+    <div class="stats">
+      <div class="card"><label>Shu oy foydasi</label><b id="monthProfit">0</b></div>
+      <div class="card"><label>Eng yaxshi kun</label><b id="bestDay">—</b></div>
     </div>
-    <div class="row"><input id="flowValue" inputmode="decimal" placeholder="Summa"></div>
-    <button id="flowAdd" class="add">+ Yozib qo'yish</button>
-    <div id="flows"></div>
-  </section>
+    <div class="card"><div class="title">Kunlik foyda</div><div class="chart" id="chart"></div></div>
+    <div class="card" id="days"></div>
+  </div>
+
+  <footer id="footer">
+    <button id="copy" title="Hisobotni nusxalash">📋</button>
+    <button id="save">Saqlash</button>
+  </footer>
 </div>
 
-<div id="history" class="hidden"><section class="card" id="days"></section></div>
-
-<footer id="footer" class="hidden">
-  <div class="total"><span>JAMI</span><span id="total">0 USDT</span></div>
-  <div class="diff" id="diff"></div>
-  <button id="save" class="primary">Saqlash</button>
-</footer>
-
 <script>
-var CURRENCIES = [['som', "Qirg'iz so'mi"], ['riyal', 'Riyol'], ['usd', 'Dollar (USD)'], ['usdt', 'USDT']];
+var CURRENCIES = [
+  ['som', "Qirg'iz so'mi", 'с', '#e8613c'],
+  ['riyal', 'Riyol', '﷼', '#0f9d63'],
+  ['usd', 'Dollar', '$', '#4f6bff']
+];
 var API_URL = 'https://script.google.com/macros/s/AKfycbwcjCW7sd-10Pv_1dL2SRRhBfL6ty79-djw7erXNStcfSIobl671BZEKf7yEbc3VS1X/exec';
 var initData = '';
 var state = null;
+var timer;
+var app = window.Telegram && window.Telegram.WebApp;
 
 function el(id) { return document.getElementById(id); }
 function num(text) {
@@ -89,10 +131,20 @@ function format(x) {
   return p.join('.');
 }
 function signed(x) { return (x > 0 ? '+' : '') + format(x); }
-function status(text) { el('status').textContent = text || ''; }
+function sign(x) { return x < 0 ? 'minus' : 'plus'; }
+function status(text, hide) {
+  clearTimeout(timer);
+  el('status').textContent = text || '';
+  if (hide) timer = setTimeout(function () { status(''); }, 2500);
+}
+function buzz(type) {
+  try { app.HapticFeedback.notificationOccurred(type); } catch (e) {}
+}
+
+function busy(on) { el('save').disabled = el('flowAdd').disabled = on; }
 
 function call(action, data, done) {
-  el('save').disabled = true;
+  busy(true);
   // text/plain: Google oldindan ruxsat so'rovisiz (preflight) qabul qiladi.
   fetch(API_URL, {
     method: 'POST',
@@ -101,13 +153,14 @@ function call(action, data, done) {
   })
     .then(function (response) { return response.json(); })
     .then(function (result) {
-      el('save').disabled = false;
-      if (result.error) return status(result.error);
+      busy(false);
+      if (result.error) { buzz('error'); return status(result.error); }
       state = result;
       done();
     })
     .catch(function (error) {
-      el('save').disabled = false;
+      busy(false);
+      buzz('error');
       status('Internet xatosi: ' + error.message);
     });
 }
@@ -122,6 +175,7 @@ function addInput(currency, value) {
   input.dataset.currency = currency;
   input.oninput = recalc;
   var remove = document.createElement('button');
+  remove.className = 'x';
   remove.textContent = '✕';
   remove.onclick = function () {
     if (row.parentNode.children.length > 1) row.remove();
@@ -137,12 +191,13 @@ function addInput(currency, value) {
 function build() {
   el('money').innerHTML = '';
   CURRENCIES.forEach(function (c) {
-    var card = document.createElement('section');
-    card.className = 'card';
-    card.innerHTML = '<h2>' + c[1] + '<span id="usd_' + c[0] + '"></span></h2><div class="how" id="how_' + c[0] + '"></div><div id="rows_' + c[0] + '"></div>';
+    var card = document.createElement('div');
+    card.className = 'card money';
+    card.innerHTML = '<div class="title"><span class="badge" style="background:' + c[3] + '">' + c[2] + '</span>' + c[1] +
+      '<span class="usd" id="usd_' + c[0] + '"></span></div><div class="how" id="how_' + c[0] + '"></div><div id="rows_' + c[0] + '"></div>';
     var add = document.createElement('button');
-    add.className = 'add';
-    add.textContent = '+ ' + c[1] + " qo'shish";
+    add.className = 'link';
+    add.textContent = "+ yana qo'shish";
     add.onclick = function () { addInput(c[0]).focus(); };
     card.appendChild(add);
     el('money').appendChild(card);
@@ -150,6 +205,7 @@ function build() {
   });
 }
 
+/** USDT katagi yo'q: u dollar bilan bir xil hisoblanadi. */
 function amounts() {
   var sum = { som: 0, riyal: 0, usd: 0, usdt: 0 };
   var inputs = el('money').querySelectorAll('input');
@@ -157,44 +213,60 @@ function amounts() {
   return sum;
 }
 
-function recalc() {
+function compute() {
   var sum = amounts();
-  var rates = { som: num(el('rate_som').value), riyal: num(el('rate_riyal').value), usd: 1, usdt: 1 };
-  var total = 0;
-  var noRate = false;
+  var rates = { som: num(el('rate_som').value), riyal: num(el('rate_riyal').value), usd: 1 };
+  var result = { sum: sum, rates: rates, usd: {}, total: 0, noRate: false };
   CURRENCIES.forEach(function (c) {
     var key = c[0];
-    var usd = 0;
-    var how = '';
-    if (sum[key]) {
-      if (!rates[key]) { noRate = true; how = 'Kursni kiriting'; }
-      else {
-        usd = round(sum[key] / rates[key]);
-        if (key === 'som' || key === 'riyal') how = format(sum[key]) + ' ÷ ' + format(rates[key]) + ' = ' + format(usd) + ' $';
-      }
-    }
-    el('usd_' + key).textContent = format(usd) + ' $';
-    el('how_' + key).textContent = how;
-    total += usd;
+    if (sum[key] && !rates[key]) result.noRate = true;
+    result.usd[key] = sum[key] && rates[key] ? round(sum[key] / rates[key]) : 0;
+    result.total = round(result.total + result.usd[key]);
   });
-  el('total').textContent = noRate ? '—' : format(total) + ' USDT';
-  if (state.previous && !noRate && total) {
-    var profit = round(total - state.previous.total - state.netFlow);
-    el('diff').innerHTML = 'Foyda (' + state.previous.label + ' dan): <b class="' + (profit < 0 ? 'minus' : 'plus') + '">' + signed(profit) + ' USDT</b>';
-  } else {
-    el('diff').textContent = '';
-  }
+  result.profit = state.previous && !result.noRate && result.total ? round(result.total - state.previous.total - state.netFlow) : null;
+  return result;
+}
+
+function recalc() {
+  var r = compute();
+  CURRENCIES.forEach(function (c) {
+    var key = c[0];
+    el('usd_' + key).textContent = format(r.usd[key]) + ' $';
+    var how = '';
+    if (r.sum[key] && !r.rates[key]) how = 'Kursni kiriting';
+    else if (r.sum[key] && key !== 'usd') how = format(r.sum[key]) + ' ÷ ' + format(r.rates[key]) + ' = ' + format(r.usd[key]) + ' $';
+    el('how_' + key).textContent = how;
+    el('how_' + key).classList.toggle('hidden', !how);
+  });
+  el('total').textContent = r.noRate ? '—' : format(r.total);
+  if (r.profit !== null) el('diff').textContent = (r.profit < 0 ? '▼ ' : '▲ ') + signed(r.profit) + ' USDT · ' + state.previous.label + ' dan';
+  else el('diff').textContent = r.noRate ? 'Kursni kiriting' : r.total ? 'Birinchi kun' : 'Qoldiqlarni kiriting';
 }
 
 function renderLists() {
   el('flows').innerHTML = state.flows.map(function (f) {
     return '<div class="day"><span>' + (f.type === 'kirim' ? 'Kirim' : 'Chiqim') + '</span><span>' + format(f.value) + ' ' + f.currency + ' = ' + format(f.usd) + ' $</span></div>';
-  }).join('') + (state.flows.length ? '<button id="flowUndo" class="add">Oxirgisini o\'chirish</button>' : '');
+  }).join('') + (state.flows.length ? '<button id="flowUndo" class="link">Oxirgisini o\'chirish</button>' : '');
   if (el('flowUndo')) el('flowUndo').onclick = function () { call('undoFlow', null, renderAll); };
 
-  el('days').innerHTML = state.history.map(function (d) {
-    var profit = d.profit === null ? '' : ' <small class="' + (d.profit < 0 ? 'minus' : 'plus') + '">' + signed(d.profit) + '</small>';
-    return '<div class="day"><span>' + d.label + '</span><span>' + format(d.total) + ' USDT' + profit + '</span></div>';
+  var history = state.history;
+  var month = history.length ? history[0].label.slice(3) : '';
+  var withProfit = history.filter(function (d) { return d.profit !== null; });
+  var monthProfit = round(withProfit.reduce(function (s, d) { return d.label.slice(3) === month ? s + d.profit : s; }, 0));
+  el('monthProfit').textContent = signed(monthProfit) + ' $';
+  el('monthProfit').className = sign(monthProfit);
+  var best = withProfit.slice().sort(function (a, b) { return b.profit - a.profit; })[0];
+  el('bestDay').textContent = best && best.profit > 0 ? signed(best.profit) + ' $' : '—';
+
+  var last = withProfit.slice(0, 10).reverse();
+  var max = Math.max.apply(null, last.map(function (d) { return Math.abs(d.profit); }).concat(1));
+  el('chart').innerHTML = last.map(function (d) {
+    return '<div><i style="height:' + Math.round(Math.abs(d.profit) / max * 80) + 'px;background:var(--' + sign(d.profit) + ')"></i>' + d.label.slice(0, 2) + '</div>';
+  }).join('') || '<span style="color:var(--muted)">Ikkinchi kundan boshlab ko\'rinadi.</span>';
+
+  el('days').innerHTML = history.map(function (d) {
+    var profit = d.profit === null ? '' : ' <small class="' + sign(d.profit) + '">' + signed(d.profit) + '</small>';
+    return '<div class="day"><span>' + d.label + '</span><span><b>' + format(d.total) + '</b> USDT' + profit + '</span></div>';
   }).join('') || "Hali yozuv yo'q.";
 }
 
@@ -214,26 +286,46 @@ function show(tab) {
   el('tabHistory').classList.toggle('on', !today);
 }
 
+function reportText() {
+  var r = compute();
+  var lines = ['📅 ' + new Date().toLocaleDateString('ru-RU')];
+  CURRENCIES.forEach(function (c) {
+    if (r.sum[c[0]]) lines.push(c[1] + ': ' + format(r.sum[c[0]]) + (c[0] === 'usd' ? ' $' : ' = ' + format(r.usd[c[0]]) + ' $'));
+  });
+  lines.push('JAMI: ' + format(r.total) + ' USDT');
+  if (r.profit !== null) lines.push('Foyda: ' + signed(r.profit) + ' USDT');
+  return lines.join('\n');
+}
+
 el('tabToday').onclick = function () { show('today'); };
 el('tabHistory').onclick = function () { show('history'); };
 el('rate_som').oninput = recalc;
 el('rate_riyal').oninput = recalc;
 
+el('copy').onclick = function () {
+  if (compute().noRate) return status('Avval kursni kiriting.', true);
+  navigator.clipboard.writeText(reportText()).then(
+    function () { buzz('success'); status('📋 Hisobot nusxalandi', true); },
+    function () { status("Nusxalab bo'lmadi. Saqlash bossangiz, hisobot chatga keladi.", true); });
+};
+
 el('save').onclick = function () {
+  if (compute().noRate) return status('Avval kursni kiriting.', true);
   status('Saqlanmoqda...');
   call('save', {
     rates: { som: num(el('rate_som').value), riyal: num(el('rate_riyal').value) },
     amounts: amounts()
   }, function () {
     renderAll();
-    status('✅ Saqlandi. Hisobot chatga ham yuborildi.');
+    buzz('success');
+    status('✅ Saqlandi. Hisobot chatga ham yuborildi.', true);
     window.scrollTo(0, 0);
   });
 };
 
 el('flowAdd').onclick = function () {
   var value = num(el('flowValue').value);
-  if (!value) return status('Summani kiriting.');
+  if (!value) return status('Summani kiriting.', true);
   status('Saqlanmoqda...');
   call('flow', {
     type: el('flowType').value,
@@ -243,11 +335,11 @@ el('flowAdd').onclick = function () {
   }, function () {
     el('flowValue').value = '';
     renderAll();
+    buzz('success');
   });
 };
 
 // Telegram foydalanuvchi ma'lumotini beradi.
-var app = window.Telegram && window.Telegram.WebApp;
 if (app) { app.ready(); app.expand(); }
 initData = (app && app.initData) || new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';
 if (!initData) {
@@ -256,9 +348,10 @@ if (!initData) {
   call('load', null, function () {
     el('rate_som').value = state.rates.som || '';
     el('rate_riyal').value = state.rates.riyal || '';
+    el('heroDate').textContent = 'Bugungi jami · ' + new Date().toLocaleDateString('ru-RU');
+    el('app').classList.remove('hidden');
     build();
     renderAll();
-    show('today');
   });
 }
 </script>
