@@ -53,16 +53,38 @@
   #status { position:fixed; left:14px; right:14px; top:12px; background:#1c2133; color:#fff; border-radius:12px; padding:12px; text-align:center; z-index:5; white-space:pre-line; box-shadow:0 8px 24px rgba(0,0,0,.3); }
   #status:empty { display:none; }
   .hidden { display:none !important; }
+  .langs { display:flex; justify-content:flex-end; gap:6px; margin-bottom:10px; }
+  .langs button { background:var(--card); color:var(--muted); padding:6px 14px; font-size:13px; box-shadow:var(--shadow); }
+  .langs button.on { background:var(--accent); color:#fff; }
+  .bar { height:8px; background:var(--field); border-radius:9px; overflow:hidden; margin:8px 0 6px; }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,#4f6bff,#c24bd6); border-radius:9px; }
+  #backToday { background:var(--accent); color:#fff; padding:0 16px; }
+  input[type=date] { font-size:16px; }
+  .past .todayOnly { display:none; }
+  .wide { width:100%; padding:13px; background:var(--field); color:var(--accent); }
+  .name { font-size:14px; padding:8px 12px; margin-bottom:6px; }
+  .cardrow { margin-bottom:12px; }
 </style>
 </head>
 <body>
 <div id="status">Yuklanmoqda...</div>
 
 <div id="app" class="hidden">
+  <div class="langs">
+    <button data-lang="uz">O'zbekcha</button>
+    <button data-lang="ky">Кыргызча</button>
+    <button data-lang="ru">Русский</button>
+  </div>
   <div class="hero">
     <small id="heroDate">Bugungi jami</small>
     <div class="big"><b id="total">0</b> <span>USDT</span></div>
     <div class="chip" id="diff">Qoldiqlarni kiriting</div>
+  </div>
+
+  <div class="card hidden" id="dateCard">
+    <label for="date">Qaysi kun? O'tgan kunni tanlab to'g'rilashingiz mumkin</label>
+    <div class="row" style="margin:0"><input type="date" id="date"><button id="backToday" class="hidden">Bugun</button></div>
+    <div class="how hidden" id="pastNote" style="margin:8px 0 0">✏️ O'tgan kunni tahrirlayapsiz. To'g'rilab, "Saqlash" bosing.</div>
   </div>
 
   <div class="tabs">
@@ -71,6 +93,11 @@
   </div>
 
   <div id="today">
+    <div class="card hidden todayOnly" id="goalCard">
+      <div class="title" style="margin:0">🎯 Oylik maqsad <span class="usd" id="goalPercent"></span></div>
+      <div class="bar"><i id="goalBar"></i></div>
+      <div class="how" style="margin:0" id="goalText"></div>
+    </div>
     <div class="card">
       <div class="title">💱 Kurs <small style="color:var(--muted);font-weight:400">1 $ necha?</small></div>
       <div class="row" style="margin:0">
@@ -79,7 +106,7 @@
       </div>
     </div>
     <div id="money"></div>
-    <details class="card">
+    <details class="card todayOnly">
       <summary>Kirim / chiqim</summary>
       <div class="how">O'zingiz qo'shgan yoki olgan pul. Foydaga aralashmaydi.</div>
       <div class="row">
@@ -90,6 +117,28 @@
       <button id="flowAdd" class="link">+ Yozib qo'yish</button>
       <div id="flows"></div>
     </details>
+    <details class="card todayOnly">
+      <summary>🤝 Qarzlar <small id="debtSum" style="color:var(--muted);margin-left:auto;margin-right:8px"></small></summary>
+      <div class="how">Jamiga qo'shiladi (menga qarz) yoki ayiriladi (men qarzman). Qaytarilganda "Yopish" bosing va qoldiqni yangilang.</div>
+      <div class="row">
+        <select id="debtKind"><option value="menga">Menga qarz</option><option value="men">Men qarzman</option></select>
+        <select id="debtCurrency"><option value="som">So'm</option><option value="riyal">Riyol</option><option value="usd" selected>Dollar</option></select>
+      </div>
+      <div class="row"><input id="debtName" placeholder="Ism" maxlength="30"><input id="debtValue" inputmode="decimal" placeholder="Summa"></div>
+      <button id="debtAdd" class="link">+ Qarz yozish</button>
+      <div id="debts"></div>
+    </details>
+    <details class="card todayOnly">
+      <summary>⚙️ Maqsad va eslatma</summary>
+      <label for="goalValue">Oylik foyda maqsadi (bo'sh bo'lsa, ko'rinmaydi)</label>
+      <div class="row">
+        <input id="goalValue" inputmode="decimal" placeholder="1000">
+        <select id="goalCurrency"><option value="usd">Dollar</option><option value="som">So'm</option><option value="riyal">Riyol</option></select>
+      </div>
+      <label for="hour">Har kuni eslatish (o'z vaqtingiz bilan)</label>
+      <div class="row"><select id="hour"></select></div>
+      <button id="settingsSave" class="wide">Sozlamani saqlash</button>
+    </details>
   </div>
 
   <div id="history" class="hidden">
@@ -98,6 +147,8 @@
       <div class="card"><label>Eng yaxshi kun</label><b id="bestDay">—</b></div>
     </div>
     <div class="card"><div class="title">Kunlik foyda</div><div class="chart" id="chart"></div></div>
+    <div class="card"><button id="excel" class="wide">📊 Shu oyni Excel'da olish</button></div>
+    <div class="how">Kunni bosib, tahrirlashingiz mumkin.</div>
     <div class="card" id="days"></div>
   </div>
 
@@ -118,6 +169,160 @@ var initData = '';
 var state = null;
 var timer;
 var app = window.Telegram && window.Telegram.WebApp;
+var lang = (app && app.initDataUnsafe && app.initDataUnsafe.user && app.initDataUnsafe.user.language_code) || 'uz';
+if (lang !== 'ru' && lang !== 'ky') lang = 'uz';
+
+// Kalit: o'zbekcha matn. Qiymat: [qirg'izcha, ruscha].
+var WORDS = {
+  "Qaysi kun? O'tgan kunni tanlab to'g'rilashingiz mumkin": ['Кайсы күн? Өткөн күндү тандап оңдой аласыз', 'Какой день? Можно выбрать прошедший и исправить'],
+  'Bugun': ['Бүгүн', 'Сегодня'],
+  "O'tgan kunni tahrirlayapsiz. To'g'rilab, \"Saqlash\" bosing.": ['Өткөн күндү оңдоп жатасыз. Оңдоп, «Сактоо» басыңыз.', 'Вы редактируете прошедший день. Исправьте и нажмите «Сохранить».'],
+  '{0} hisobi': ['{0} эсеби', 'Итог за {0}'],
+  "Kunni bosib, tahrirlashingiz mumkin.": ['Күндү басып, оңдой аласыз.', 'Нажмите на день, чтобы исправить.'],
+  'Yuklanmoqda...': ['Жүктөлүүдө...', 'Загрузка...'],
+  'Bugungi jami': ['Бүгүнкү жалпы', 'Итого сегодня'],
+  'Qoldiqlarni kiriting': ['Калдыктарды киргизиңиз', 'Введите остатки'],
+  'Kursni kiriting': ['Курсту киргизиңиз', 'Укажите курс'],
+  'Kursni kiriting.': ['Курсту киргизиңиз.', 'Укажите курс.'],
+  'Avval kursni kiriting.': ['Адегенде курсту киргизиңиз.', 'Сначала укажите курс.'],
+  'Birinchi kun': ['Биринчи күн', 'Первый день'],
+  '{0} dan': ['{0} тартып', 'с {0}'],
+  'Hisob': ['Эсеп', 'Расчёт'],
+  'Tarix': ['Тарых', 'История'],
+  'Oylik maqsad': ['Айлык максат', 'Цель на месяц'],
+  'Kurs': ['Курс', 'Курс'],
+  '1 $ necha?': ['1 $ канча?', 'сколько за 1 $?'],
+  "qirg'iz so'mi": ['кыргыз сому', 'киргизский сом'],
+  'riyol': ['риял', 'риял'],
+  "Qirg'iz so'mi": ['Кыргыз сому', 'Киргизский сом'],
+  'Riyol': ['Риял', 'Риял'],
+  'Dollar': ['Доллар', 'Доллар'],
+  "So'm": ['Сом', 'Сом'],
+  "so'm": ['сом', 'сом'],
+  'Karta nomi (ixtiyoriy)': ['Картанын аты', 'Название карты'],
+  "+ yana qo'shish": ['+ дагы кошуу', '+ добавить ещё'],
+  'Kirim / chiqim': ['Киреше / чыгаша', 'Приход / расход'],
+  "O'zingiz qo'shgan yoki olgan pul. Foydaga aralashmaydi.": ['Өзүңүз кошкон же алган акча. Пайдага кошулбайт.', 'Деньги, которые вы сами добавили или забрали. В прибыль не входят.'],
+  'Kirim': ['Киреше', 'Приход'],
+  'Chiqim': ['Чыгаша', 'Расход'],
+  'Summa': ['Сумма', 'Сумма'],
+  "+ Yozib qo'yish": ['+ Жазып коюу', '+ Записать'],
+  "Oxirgisini o'chirish": ['Акыркысын өчүрүү', 'Удалить последний'],
+  'Qarzlar': ['Карыздар', 'Долги'],
+  "Jamiga qo'shiladi (menga qarz) yoki ayiriladi (men qarzman). Qaytarilganda \"Yopish\" bosing va qoldiqni yangilang.": ['Жалпыга кошулат (мага карыз) же кемитилет (мен карызмын). Кайтарылганда «Жабуу» басып, калдыкты жаңылаңыз.', 'Прибавляется к итогу (должны мне) или вычитается (должен я). Когда вернут, нажмите «Закрыть» и обновите остаток.'],
+  'Menga qarz': ['Мага карыз', 'Должны мне'],
+  'Men qarzman': ['Мен карызмын', 'Должен я'],
+  'Ism': ['Аты', 'Имя'],
+  '+ Qarz yozish': ['+ Карыз жазуу', '+ Записать долг'],
+  'Yopish': ['Жабуу', 'Закрыть'],
+  '{0}: qarz yopilsinmi?': ['{0}: карыз жабылсынбы?', '{0}: закрыть долг?'],
+  'Maqsad va eslatma': ['Максат жана эскертүү', 'Цель и напоминание'],
+  "Oylik foyda maqsadi (bo'sh bo'lsa, ko'rinmaydi)": ['Айлык пайда максаты (бош болсо, көрүнбөйт)', 'Цель по прибыли за месяц (пусто — не показывать)'],
+  "Har kuni eslatish (o'z vaqtingiz bilan)": ['Күн сайын эскертүү (өз убактыңыз боюнча)', 'Ежедневное напоминание (по вашему времени)'],
+  'Eslatilmasin': ['Эскертилбесин', 'Не напоминать'],
+  'Soat {0}:00': ['Саат {0}:00', 'В {0}:00'],
+  'Sozlamani saqlash': ['Орнотууну сактоо', 'Сохранить настройки'],
+  '✅ Sozlama saqlandi': ['✅ Орнотуу сакталды', '✅ Настройки сохранены'],
+  'Maqsad bajarildi 🎉': ['Максат аткарылды 🎉', 'Цель выполнена 🎉'],
+  'yana {0}': ['дагы {0}', 'осталось {0}'],
+  'Shu oy foydasi': ['Ушул айдын пайдасы', 'Прибыль за месяц'],
+  'Eng yaxshi kun': ['Эң жакшы күн', 'Лучший день'],
+  'Kunlik foyda': ['Күндүк пайда', 'Прибыль по дням'],
+  "Ikkinchi kundan boshlab ko'rinadi.": ['Экинчи күндөн баштап көрүнөт.', 'Появится со второго дня.'],
+  "Shu oyni Excel'da olish": ['Ушул айды Excel менен алуу', 'Скачать месяц в Excel'],
+  "Hali yozuv yo'q.": ['Азырынча жазуу жок.', 'Записей пока нет.'],
+  'Saqlash': ['Сактоо', 'Сохранить'],
+  'Saqlanmoqda...': ['Сакталууда...', 'Сохраняю...'],
+  '✅ Saqlandi. Hisobot chatga ham yuborildi.': ['✅ Сакталды. Отчёт чатка да жөнөтүлдү.', '✅ Сохранено. Отчёт отправлен и в чат.'],
+  '📋 Hisobot nusxalandi': ['📋 Отчёт көчүрүлдү', '📋 Отчёт скопирован'],
+  "Nusxalab bo'lmadi. Saqlash bossangiz, hisobot chatga keladi.": ['Көчүрүү болбой калды. «Сактоо» басса, отчёт чатка келет.', 'Не удалось скопировать. Нажмите «Сохранить» — отчёт придёт в чат.'],
+  'Summani kiriting.': ['Сумманы киргизиңиз.', 'Введите сумму.'],
+  'Fayl tayyorlanmoqda...': ['Файл даярдалууда...', 'Готовлю файл...'],
+  '📊 Excel fayl chatga yuborildi': ['📊 Excel файл чатка жөнөтүлдү', '📊 Excel-файл отправлен в чат'],
+  'Internet xatosi: {0}': ['Интернет катасы: {0}', 'Ошибка интернета: {0}'],
+  "Bu sahifani Telegram'da, botdagi «Hisobot» tugmasi orqali oching.": ['Бул баракты Telegram ичинен, боттогу «Отчёт» баскычы аркылуу ачыңыз.', 'Откройте эту страницу в Telegram кнопкой «Отчёт» в боте.'],
+  'JAMI': ['ЖАЛПЫ', 'ИТОГО'],
+  'Foyda': ['Пайда', 'Прибыль']
+};
+
+function tr(text, value) {
+  var out = lang !== 'uz' && WORDS[text] ? WORDS[text][lang === 'ky' ? 0 : 1] : text;
+  return value === undefined ? out : out.replace('{0}', value);
+}
+
+/** Sahifadagi tayyor yozuvlarni tanlangan tilga o'giradi. */
+function translatePage() {
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var node;
+  while ((node = walker.nextNode())) {
+    if (node.parentNode.tagName === 'SCRIPT') continue;
+    if (node.uz === undefined) {
+      var parts = node.nodeValue.trim().match(/^([^A-Za-zА-Яа-я0-9+]*)([\s\S]*)$/);
+      if (!WORDS[parts[2]]) continue;
+      node.uz = parts[2];
+      node.prefix = parts[1];
+    }
+    node.nodeValue = node.prefix + tr(node.uz) + ' ';
+  }
+  [].forEach.call(document.querySelectorAll('input[placeholder]'), function (input) {
+    if (input.uz === undefined) input.uz = input.placeholder;
+    input.placeholder = tr(input.uz);
+  });
+  [].forEach.call(document.querySelectorAll('.langs button'), function (b) {
+    b.classList.toggle('on', b.dataset.lang === lang);
+  });
+  fillHours();
+  heroDate();
+}
+
+function pretty(date) { return date.split('-').reverse().join('.'); }
+function isPast() { return !!(state && state.date && state.date < state.today); }
+function heroDate() {
+  el('heroDate').textContent = isPast() ? tr('{0} hisobi', pretty(state.date))
+    : tr('Bugungi jami') + ' · ' + (state && state.today ? pretty(state.today) : new Date().toLocaleDateString('ru-RU'));
+}
+
+/** Tanlangan kunni ochadi. */
+function openDay(date) {
+  status('Yuklanmoqda...');
+  call('load', { date: date }, function () {
+    fill();
+    show('today');
+    window.scrollTo(0, 0);
+  });
+}
+
+/** Serverdan kelgan kun bo'yicha maydonlarni to'ldiradi. */
+function fill() {
+  el('rate_som').value = state.rates.som || '';
+  el('rate_riyal').value = state.rates.riyal || '';
+  el('dateCard').classList.toggle('hidden', !state.date);
+  el('date').max = state.today || '';
+  el('date').value = state.date || '';
+  el('app').classList.toggle('past', isPast());
+  el('backToday').classList.toggle('hidden', !isPast());
+  el('pastNote').classList.toggle('hidden', !isPast());
+  build();
+  translatePage();
+  renderAll();
+}
+
+function fillHours() {
+  var chosen = el('hour').value;
+  var html = '<option value="">' + tr('Eslatilmasin') + '</option>';
+  for (var h = 0; h < 24; h++) html += '<option value="' + h + '">' + tr('Soat {0}:00', h) + '</option>';
+  el('hour').innerHTML = html;
+  el('hour').value = chosen;
+}
+
+/** Til o'zgarganda yozilayotgan summalar saqlanib qoladi. */
+function setLang(value) {
+  if (value === lang) return;
+  if (state) state.cards = items();
+  lang = value;
+  translatePage();
+  if (state) { build(); translatePage(); renderAll(); }
+}
 
 function el(id) { return document.getElementById(id); }
 function num(text) {
@@ -134,14 +339,14 @@ function signed(x) { return (x > 0 ? '+' : '') + format(x); }
 function sign(x) { return x < 0 ? 'minus' : 'plus'; }
 function status(text, hide) {
   clearTimeout(timer);
-  el('status').textContent = text || '';
+  el('status').textContent = tr(text || '');
   if (hide) timer = setTimeout(function () { status(''); }, 2500);
 }
 function buzz(type) {
   try { app.HapticFeedback.notificationOccurred(type); } catch (e) {}
 }
 
-function busy(on) { el('save').disabled = el('flowAdd').disabled = on; }
+function busy(on) { ['save', 'flowAdd', 'debtAdd', 'settingsSave', 'excel'].forEach(function (id) { el(id).disabled = on; }); }
 
 function call(action, data, done) {
   busy(true);
@@ -155,19 +360,30 @@ function call(action, data, done) {
     .then(function (result) {
       busy(false);
       if (result.error) { buzz('error'); return status(result.error); }
+      result.cards = result.cards || [];
+      result.debts = result.debts || [];
+      result.today = result.today || new Date().toISOString().slice(0, 10);
       state = result;
       done();
     })
     .catch(function (error) {
       busy(false);
       buzz('error');
-      status('Internet xatosi: ' + error.message);
+      status(tr('Internet xatosi: {0}', error.message));
     });
 }
 
-function addInput(currency, value) {
+function addInput(currency, value, label) {
+  var box = document.createElement('div');
+  box.className = 'cardrow';
+  var name = document.createElement('input');
+  name.className = 'name';
+  name.placeholder = tr('Karta nomi (ixtiyoriy)');
+  name.maxLength = 30;
+  name.value = label || '';
   var row = document.createElement('div');
   row.className = 'row';
+  row.style.margin = '0';
   var input = document.createElement('input');
   input.inputMode = 'decimal';
   input.placeholder = '0';
@@ -178,13 +394,15 @@ function addInput(currency, value) {
   remove.className = 'x';
   remove.textContent = '✕';
   remove.onclick = function () {
-    if (row.parentNode.children.length > 1) row.remove();
-    else input.value = '';
+    if (box.parentNode.children.length > 1) box.remove();
+    else input.value = name.value = '';
     recalc();
   };
   row.appendChild(input);
   row.appendChild(remove);
-  el('rows_' + currency).appendChild(row);
+  box.appendChild(name);
+  box.appendChild(row);
+  el('rows_' + currency).appendChild(box);
   return input;
 }
 
@@ -193,24 +411,40 @@ function build() {
   CURRENCIES.forEach(function (c) {
     var card = document.createElement('div');
     card.className = 'card money';
-    card.innerHTML = '<div class="title"><span class="badge" style="background:' + c[3] + '">' + c[2] + '</span>' + c[1] +
+    card.innerHTML = '<div class="title"><span class="badge" style="background:' + c[3] + '">' + c[2] + '</span>' + tr(c[1]) +
       '<span class="usd" id="usd_' + c[0] + '"></span></div><div class="how" id="how_' + c[0] + '"></div><div id="rows_' + c[0] + '"></div>';
     var add = document.createElement('button');
     add.className = 'link';
-    add.textContent = "+ yana qo'shish";
+    add.textContent = tr("+ yana qo'shish");
     add.onclick = function () { addInput(c[0]).focus(); };
     card.appendChild(add);
     el('money').appendChild(card);
-    addInput(c[0], state.amounts[c[0]] || '');
+    var cards = state.cards.filter(function (i) { return i.c === c[0]; });
+    if (cards.length) cards.forEach(function (i) { addInput(c[0], i.v || '', i.n); });
+    else addInput(c[0], state.amounts[c[0]] || '');
   });
 }
 
 /** USDT katagi yo'q: u dollar bilan bir xil hisoblanadi. */
 function amounts() {
   var sum = { som: 0, riyal: 0, usd: 0, usdt: 0 };
-  var inputs = el('money').querySelectorAll('input');
+  var inputs = el('money').querySelectorAll('input[data-currency]');
   for (var i = 0; i < inputs.length; i++) sum[inputs[i].dataset.currency] += num(inputs[i].value);
   return sum;
+}
+
+function items() {
+  return [].map.call(el('money').querySelectorAll('.cardrow'), function (box) {
+    var input = box.querySelector('input[data-currency]');
+    return { c: input.dataset.currency, v: num(input.value), n: box.querySelector('.name').value.trim() };
+  }).filter(function (i) { return i.v || i.n; });
+}
+
+function debtNet(rates) {
+  return round(state.debts.reduce(function (sum, d) {
+    var rate = d.currency === 'usd' || d.currency === 'usdt' ? 1 : rates[d.currency];
+    return rate ? sum + (d.kind === 'menga' ? 1 : -1) * d.value / rate : sum;
+  }, 0));
 }
 
 function compute() {
@@ -223,6 +457,8 @@ function compute() {
     result.usd[key] = sum[key] && rates[key] ? round(sum[key] / rates[key]) : 0;
     result.total = round(result.total + result.usd[key]);
   });
+  result.debt = isPast() ? state.dayDebt : debtNet(rates);
+  result.total = round(result.total + result.debt);
   result.profit = state.previous && !result.noRate && result.total ? round(result.total - state.previous.total - state.netFlow) : null;
   return result;
 }
@@ -233,28 +469,70 @@ function recalc() {
     var key = c[0];
     el('usd_' + key).textContent = format(r.usd[key]) + ' $';
     var how = '';
-    if (r.sum[key] && !r.rates[key]) how = 'Kursni kiriting';
+    if (r.sum[key] && !r.rates[key]) how = tr('Kursni kiriting');
     else if (r.sum[key] && key !== 'usd') how = format(r.sum[key]) + ' ÷ ' + format(r.rates[key]) + ' = ' + format(r.usd[key]) + ' $';
     el('how_' + key).textContent = how;
     el('how_' + key).classList.toggle('hidden', !how);
   });
   el('total').textContent = r.noRate ? '—' : format(r.total);
-  if (r.profit !== null) el('diff').textContent = (r.profit < 0 ? '▼ ' : '▲ ') + signed(r.profit) + ' USDT · ' + state.previous.label + ' dan';
-  else el('diff').textContent = r.noRate ? 'Kursni kiriting' : r.total ? 'Birinchi kun' : 'Qoldiqlarni kiriting';
+  if (r.profit !== null) el('diff').textContent = (r.profit < 0 ? '▼ ' : '▲ ') + signed(r.profit) + ' USDT · ' + tr('{0} dan', state.previous.label);
+  else el('diff').textContent = tr(r.noRate ? 'Kursni kiriting' : r.total ? 'Birinchi kun' : 'Qoldiqlarni kiriting');
+  renderGoal(r);
+  renderDebts(r);
+}
+
+function monthProfit() {
+  var month = state.today.slice(5, 7) + '.' + state.today.slice(0, 4);
+  return state.history.reduce(function (s, d) { return d.profit !== null && d.label.slice(3) === month ? s + d.profit : s; }, 0);
+}
+
+function renderGoal(r) {
+  var goal = state.goal;
+  var rate = goal && (goal.currency === 'usd' ? 1 : r.rates[goal.currency]);
+  el('goalCard').classList.toggle('hidden', !goal);
+  if (!goal) return;
+  var unit = tr({ usd: '$', som: "so'm", riyal: 'riyol' }[goal.currency]);
+  if (!rate) { el('goalText').textContent = tr('Kursni kiriting.'); return; }
+  var done = round(monthProfit() * rate);
+  var percent = Math.round(done / goal.value * 100);
+  el('goalPercent').textContent = percent + '%';
+  el('goalBar').style.width = Math.max(0, Math.min(100, percent)) + '%';
+  el('goalText').textContent = format(done) + ' / ' + format(goal.value) + ' ' + unit +
+    ' · ' + (done >= goal.value ? tr('Maqsad bajarildi 🎉') : tr('yana {0}', format(goal.value - done) + ' ' + unit));
+}
+
+function renderDebts(r) {
+  el('debtSum').textContent = state.debts.length ? signed(r.debt) + ' $' : '';
+  var box = el('debts');
+  box.innerHTML = '';
+  state.debts.forEach(function (d) {
+    var row = document.createElement('div');
+    row.className = 'day';
+    var text = document.createElement('span');
+    text.textContent = (d.kind === 'menga' ? '⬇️ ' : '⬆️ ') + d.name + ': ' + format(d.value) + ' ' + tr({ som: "so'm", riyal: 'riyol', usd: '$', usdt: 'USDT' }[d.currency]);
+    var close = document.createElement('button');
+    close.className = 'link';
+    close.textContent = tr('Yopish');
+    close.onclick = function () {
+      if (confirm(tr('{0}: qarz yopilsinmi?', d.name))) call('debtClose', { id: d.id }, renderAll);
+    };
+    row.appendChild(text);
+    row.appendChild(close);
+    box.appendChild(row);
+  });
 }
 
 function renderLists() {
   el('flows').innerHTML = state.flows.map(function (f) {
-    return '<div class="day"><span>' + (f.type === 'kirim' ? 'Kirim' : 'Chiqim') + '</span><span>' + format(f.value) + ' ' + f.currency + ' = ' + format(f.usd) + ' $</span></div>';
-  }).join('') + (state.flows.length ? '<button id="flowUndo" class="link">Oxirgisini o\'chirish</button>' : '');
+    return '<div class="day"><span>' + tr(f.type === 'kirim' ? 'Kirim' : 'Chiqim') + '</span><span>' + format(f.value) + ' ' + tr(f.currency) + ' = ' + format(f.usd) + ' $</span></div>';
+  }).join('') + (state.flows.length ? '<button id="flowUndo" class="link">' + tr("Oxirgisini o'chirish") + '</button>' : '');
   if (el('flowUndo')) el('flowUndo').onclick = function () { call('undoFlow', null, renderAll); };
 
   var history = state.history;
-  var month = history.length ? history[0].label.slice(3) : '';
   var withProfit = history.filter(function (d) { return d.profit !== null; });
-  var monthProfit = round(withProfit.reduce(function (s, d) { return d.label.slice(3) === month ? s + d.profit : s; }, 0));
-  el('monthProfit').textContent = signed(monthProfit) + ' $';
-  el('monthProfit').className = sign(monthProfit);
+  var sum = round(monthProfit());
+  el('monthProfit').textContent = signed(sum) + ' $';
+  el('monthProfit').className = sign(sum);
   var best = withProfit.slice().sort(function (a, b) { return b.profit - a.profit; })[0];
   el('bestDay').textContent = best && best.profit > 0 ? signed(best.profit) + ' $' : '—';
 
@@ -262,12 +540,12 @@ function renderLists() {
   var max = Math.max.apply(null, last.map(function (d) { return Math.abs(d.profit); }).concat(1));
   el('chart').innerHTML = last.map(function (d) {
     return '<div><i style="height:' + Math.round(Math.abs(d.profit) / max * 80) + 'px;background:var(--' + sign(d.profit) + ')"></i>' + d.label.slice(0, 2) + '</div>';
-  }).join('') || '<span style="color:var(--muted)">Ikkinchi kundan boshlab ko\'rinadi.</span>';
+  }).join('') || '<span style="color:var(--muted)">' + tr("Ikkinchi kundan boshlab ko'rinadi.") + '</span>';
 
   el('days').innerHTML = history.map(function (d) {
     var profit = d.profit === null ? '' : ' <small class="' + sign(d.profit) + '">' + signed(d.profit) + '</small>';
-    return '<div class="day"><span>' + d.label + '</span><span><b>' + format(d.total) + '</b> USDT' + profit + '</span></div>';
-  }).join('') || "Hali yozuv yo'q.";
+    return '<div class="day" style="cursor:pointer" data-date="' + (d.date || '') + '"><span>' + d.label + '</span><span><b>' + format(d.total) + '</b> USDT' + profit + '</span></div>';
+  }).join('') || tr("Hali yozuv yo'q.");
 }
 
 /** Kiritilayotgan qoldiqlarni buzmasdan ro'yxat va foydani yangilaydi. */
@@ -288,16 +566,23 @@ function show(tab) {
 
 function reportText() {
   var r = compute();
-  var lines = ['📅 ' + new Date().toLocaleDateString('ru-RU')];
+  var lines = ['📅 ' + (state.date ? pretty(state.date) : new Date().toLocaleDateString('ru-RU'))];
   CURRENCIES.forEach(function (c) {
-    if (r.sum[c[0]]) lines.push(c[1] + ': ' + format(r.sum[c[0]]) + (c[0] === 'usd' ? ' $' : ' = ' + format(r.usd[c[0]]) + ' $'));
+    if (r.sum[c[0]]) lines.push(tr(c[1]) + ': ' + format(r.sum[c[0]]) + (c[0] === 'usd' ? ' $' : ' = ' + format(r.usd[c[0]]) + ' $'));
   });
-  lines.push('JAMI: ' + format(r.total) + ' USDT');
-  if (r.profit !== null) lines.push('Foyda: ' + signed(r.profit) + ' USDT');
+  if (r.debt) lines.push(tr('Qarzlar') + ': ' + signed(r.debt) + ' $');
+  lines.push(tr('JAMI') + ': ' + format(r.total) + ' USDT');
+  if (r.profit !== null) lines.push(tr('Foyda') + ': ' + signed(r.profit) + ' USDT');
   return lines.join('\n');
 }
 
 el('tabToday').onclick = function () { show('today'); };
+el('date').onchange = function () { if (el('date').value) openDay(el('date').value); };
+el('backToday').onclick = function () { openDay(''); };
+el('days').onclick = function (event) {
+  var row = event.target.closest('[data-date]');
+  if (row) openDay(row.dataset.date);
+};
 el('tabHistory').onclick = function () { show('history'); };
 el('rate_som').oninput = recalc;
 el('rate_riyal').oninput = recalc;
@@ -313,8 +598,10 @@ el('save').onclick = function () {
   if (compute().noRate) return status('Avval kursni kiriting.', true);
   status('Saqlanmoqda...');
   call('save', {
+    date: isPast() ? state.date : undefined,
     rates: { som: num(el('rate_som').value), riyal: num(el('rate_riyal').value) },
-    amounts: amounts()
+    amounts: amounts(),
+    items: items()
   }, function () {
     renderAll();
     buzz('success');
@@ -339,19 +626,66 @@ el('flowAdd').onclick = function () {
   });
 };
 
+el('debtAdd').onclick = function () {
+  var value = num(el('debtValue').value);
+  if (!value) return status('Summani kiriting.', true);
+  status('Saqlanmoqda...');
+  call('debtAdd', {
+    kind: el('debtKind').value,
+    currency: el('debtCurrency').value,
+    name: el('debtName').value,
+    value: value,
+    rates: { som: num(el('rate_som').value), riyal: num(el('rate_riyal').value) }
+  }, function () {
+    el('debtName').value = el('debtValue').value = '';
+    renderAll();
+    buzz('success');
+  });
+};
+
+el('settingsSave').onclick = function () {
+  status('Saqlanmoqda...');
+  call('settings', {
+    hour: el('hour').value,
+    goal: { value: num(el('goalValue').value), currency: el('goalCurrency').value }
+  }, function () {
+    renderAll();
+    buzz('success');
+    status('✅ Sozlama saqlandi', true);
+  });
+};
+
+el('excel').onclick = function () {
+  status('Fayl tayyorlanmoqda...');
+  call('excel', null, function () {
+    buzz('success');
+    status('📊 Excel fayl chatga yuborildi', true);
+  });
+};
+
+[].forEach.call(document.querySelectorAll('.langs button'), function (b) {
+  b.onclick = function () {
+    setLang(b.dataset.lang);
+    if (state) call('lang', { lang: lang }, function () {});
+  };
+});
+translatePage();
+
 // Telegram foydalanuvchi ma'lumotini beradi.
 if (app) { app.ready(); app.expand(); }
 initData = (app && app.initData) || new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';
 if (!initData) {
   status("Bu sahifani Telegram'da, botdagi «Hisobot» tugmasi orqali oching.");
 } else {
-  call('load', null, function () {
-    el('rate_som').value = state.rates.som || '';
-    el('rate_riyal').value = state.rates.riyal || '';
-    el('heroDate').textContent = 'Bugungi jami · ' + new Date().toLocaleDateString('ru-RU');
+  call('load', { tz: new Date().getTimezoneOffset(), lang: lang }, function () {
+    lang = state.lang || lang;
     el('app').classList.remove('hidden');
-    build();
-    renderAll();
+    el('hour').value = state.hour === null ? '' : state.hour;
+    if (state.goal) {
+      el('goalValue').value = state.goal.value;
+      el('goalCurrency').value = state.goal.currency;
+    }
+    fill();
   });
 }
 </script>
